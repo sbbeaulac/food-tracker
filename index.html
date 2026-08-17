@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Food Choices Tracker</title>
+<style>
+  :root { --bg:#f5f7f9; --card:#fff; --ink:#263238; --muted:#66747c; --accent:#4b7bec; --good:#43a047; --border:#dce3e7; --soft:#eef4ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Arial,sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:1000px; margin:auto; padding:20px; }
+  h1,h2 { margin:0 0 8px; }
+  p { line-height:1.45; }
+  .sub { color:var(--muted); margin-top:0; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin:18px 0; }
+  button, select, input { font:inherit; }
+  button { border:0; border-radius:10px; padding:10px 14px; cursor:pointer; background:#e8edf1; color:var(--ink); }
+  button.active, button.primary { background:var(--accent); color:white; }
+  button.good { background:var(--good); color:white; }
+  .card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:18px; margin-bottom:16px; box-shadow:0 2px 8px rgba(0,0,0,.04); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:12px; }
+  label { font-weight:700; display:block; margin-bottom:6px; }
+  input,select { width:100%; padding:10px; border:1px solid var(--border); border-radius:9px; background:white; }
+  .choice { border:2px solid var(--border); border-radius:14px; padding:13px; cursor:pointer; background:white; }
+  .choice.selected { border-color:var(--accent); background:var(--soft); }
+  .choice strong { display:block; margin-bottom:4px; }
+  .choice small { color:var(--muted); }
+  .meal { border-top:1px solid var(--border); padding-top:15px; margin-top:15px; }
+  .score { display:flex; align-items:center; gap:15px; flex-wrap:wrap; }
+  .big { font-size:38px; font-weight:800; }
+  .bar { height:14px; background:#e7ecef; border-radius:20px; overflow:hidden; flex:1; min-width:180px; }
+  .fill { height:100%; background:var(--good); width:0%; transition:.3s; }
+  .tip { background:#fff8e1; border-left:5px solid #f0b429; padding:12px; border-radius:8px; }
+  .hidden { display:none; }
+  .day-pill { display:inline-block; padding:7px 10px; border-radius:20px; background:#eef1f3; margin:3px; }
+  .day-pill.done { background:#dff2e1; color:#236b2a; }
+  .summary-row { display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding:9px 0; }
+  .small { font-size:.9rem; color:var(--muted); }
+  .points { font-size:22px; font-weight:800; }
+  .badge { display:inline-block; padding:5px 9px; border-radius:15px; background:#eef4ff; color:#315da8; font-weight:700; font-size:.85rem; }
+  .parent-box { background:#f7f9fb; border:1px solid var(--border); border-radius:12px; padding:13px; margin-top:10px; }
+  .toggle { float:right; }
+  @media(max-width:600px){ .wrap{padding:12px;} .card{padding:14px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>My Food Choices Tracker</h1>
+  <p class="sub">A simple weekly tool for noticing balance, trying foods, and celebrating choices — not counting calories.</p>
+
+  <div class="tabs" id="dayTabs"></div>
+
+  <div class="card">
+    <div class="grid">
+      <div>
+        <label for="name">Name</label>
+        <input id="name" placeholder="Optional">
+      </div>
+      <div>
+        <label for="goal">This week's goal</label>
+        <select id="goal" onchange="if(!document.getElementById('parentView').classList.contains('hidden')) renderParent()">
+          <option value="variety">Try more variety</option>
+          <option value="produce">Add a fruit or vegetable</option>
+          <option value="protein">Add a protein food</option>
+          <option value="new">Try one new food</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div id="tracker"></div>
+
+  <div class="card">
+    <h2>Weekly Progress</h2>
+    <div id="pointsSummary" class="points">0 points</div>
+    <p class="small">Earn points for completing healthy-choice goals. Points reward effort and exploration — not eating less.</p>
+    <div class="bar"><div class="fill" id="pointsFill"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Parent / Therapist View</h2>
+    <p class="sub">A quick weekly summary of participation, variety, and goals. It does not track calories or weight.</p>
+    <button class="primary" onclick="toggleParent()">Show / hide weekly summary</button>
+    <div id="parentView" class="hidden"></div>
+  </div>
+
+  <div class="card">
+    <h2>Weekly Progress</h2>
+    <div class="score">
+      <div class="big" id="weeklyScore">0%</div>
+      <div class="bar"><div class="fill" id="weeklyFill"></div></div>
+    </div>
+    <div id="weekDays"></div>
+    <p class="small">Progress is based on completed check-ins, not on eating “perfectly.”</p>
+  </div>
+
+  <div class="card">
+    <h2>My Wins</h2>
+    <div id="wins"></div>
+    <p class="tip">Remember: a healthier choice can be something small — adding a food, drinking water, trying a different texture, or noticing what your body needs.</p>
+  </div>
+
+  <div class="card">
+    <h2>Quick Food Guide</h2>
+    <div class="grid">
+      <div class="choice"><strong>🌈 Variety</strong><small>Different colors, flavors, and textures can add variety.</small></div>
+      <div class="choice"><strong>🥚 Protein</strong><small>Examples: eggs, chicken, fish, yogurt, beans, tofu, cheese, nuts/nut butter.</small></div>
+      <div class="choice"><strong>🍓 Fruit & Veggies</strong><small>Fresh, frozen, canned, cooked, blended, crunchy, or soft all count.</small></div>
+      <div class="choice"><strong>🧠 Listen to your body</strong><small>Notice hunger, fullness, energy, thirst, and how foods feel in your body.</small></div>
+    </div>
+  </div>
+
+  <button class="primary" onclick="resetWeek()">Reset this week's tracker</button>
+</div>
+
+<script>
+const days=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+const meals=["Breakfast","Lunch","Dinner","Snack"];
+const choices=[
+  ["Protein","I included a protein food","Examples: eggs, yogurt, chicken, beans, tofu, nuts/nut butter"],
+  ["Produce","I included a fruit or vegetable","Any form counts: fresh, frozen, cooked, blended, or soft."]
+];
+let day=localStorage.getItem("ft_day")||"Monday";
+let data=JSON.parse(localStorage.getItem("ft_data")||"{}");
+
+function save(){localStorage.setItem("ft_data",JSON.stringify(data)); localStorage.setItem("ft_day",day);}
+function ensure(d){
+  if(!data[d]) data[d]={};
+  meals.forEach(m=>{ if(!data[d][m]) data[d][m]={}; });
+  if(!data[d].reflect) data[d].reflect={};
+}
+function setDay(d){day=d; save(); render();}
+function toggle(meal,key){
+  ensure(day); data[day][meal][key]=!data[day][meal][key]; save(); render();
+}
+function renderTabs(){
+  document.getElementById("dayTabs").innerHTML=days.map(d=>`<button class="${d===day?'active':''}" onclick="setDay('${d}')">${d.slice(0,3)}</button>`).join("");
+}
+function render(){
+  ensure(day); renderTabs();
+  let html=`<div class="card"><h2>${day}</h2><p class="sub">Choose what fits today. There are no “bad” foods.</p>`;
+  meals.forEach(m=>{
+    html+=`<div class="meal"><h3>${m}</h3><div class="grid">`;
+    choices.forEach(([key,title,desc])=>{
+      const sel=data[day][m][key];
+      html+=`<div class="choice ${sel?'selected':''}" onclick="toggle('${m}','${key}')">
+        <strong>${sel?'✓ ':''}${title}</strong><small>${desc}</small></div>`;
+    });
+    html+=`</div></div>`;
+  });
+  html+=`<div class="meal"><h3>My check-in</h3><div class="grid">
+    <div><label>How was my energy?</label><select onchange="setReflect('energy',this.value)">${opts(data[day].reflect.energy,["Low","Okay","Good","Great"])}</select></div>
+    <div><label>Did I try something new?</label><select onchange="setReflect('newfood',this.value)">${opts(data[day].reflect.newfood,["Not today","Yes","I might try tomorrow"])}</select></div>
+    <div><label>What felt good?</label><input value="${data[day].reflect.win||''}" oninput="setReflect('win',this.value)" placeholder="Example: I tried a new texture"></div>
+  </div></div></div>`;
+  document.getElementById("tracker").innerHTML=html;
+  updateWeekly();
+  updateWins();
+}
+function opts(current,arr){return `<option value="">Choose...</option>`+arr.map(x=>`<option ${current===x?'selected':''}>${x}</option>`).join("");}
+function setReflect(k,v){ensure(day); data[day].reflect[k]=v; save(); updateWins(); updateWeekly();}
+function dayComplete(d){
+  ensure(d);
+  let count=0;
+  meals.forEach(m=>choices.forEach(([k])=>{if(data[d][m][k])count++;}));
+  return count>=4;
+}
+function dayPoints(d){
+  ensure(d); let c=0;
+  meals.forEach(m=>choices.forEach(([k])=>{if(data[d][m][k])c++;}));
+  return c;
+}
+function updateWeekly(){
+  const max=days.length*meals.length*choices.length;
+  const got=days.reduce((a,d)=>a+dayPoints(d),0);
+  const pct=Math.round(got/max*100);
+  document.getElementById("weeklyScore").textContent=pct+"%";
+  document.getElementById("weeklyFill").style.width=pct+"%";
+  document.getElementById("weekDays").innerHTML=days.map(d=>`<span class="day-pill ${dayComplete(d)?'done':''}">${dayComplete(d)?'✓ ':''}${d}</span>`).join("");
+  const points=weeklyPoints();
+  document.getElementById("pointsSummary").textContent=points+" points";
+  document.getElementById("pointsFill").style.width=Math.min(100,Math.round(points/80*100))+"%";
+}
+function weeklyPoints(){
+  return days.reduce((total,d)=>{
+    ensure(d);
+    let p=0;
+    meals.forEach(m=>choices.forEach(([k])=>{if(data[d][m][k]) p+=1;}));
+    if(dayComplete(d)) p+=3;
+    if(data[d].reflect.newfood==="Yes") p+=5;
+    if(data[d].reflect.win) p+=2;
+    return total+p;
+  },0);
+}
+function toggleParent(){
+  const el=document.getElementById("parentView");
+  el.classList.toggle("hidden");
+  if(!el.classList.contains("hidden")) renderParent();
+}
+function renderParent(){
+  const total=weeklyPoints();
+  const rows=days.map(d=>{
+    ensure(d);
+    const points=dayPoints(d)+(dayComplete(d)?3:0)+(data[d].reflect.newfood==="Yes"?5:0)+(data[d].reflect.win?2:0);
+    const checked=dayPoints(d);
+    const newFood=data[d].reflect.newfood==="Yes"?"Yes":"No";
+    const energy=data[d].reflect.energy||"—";
+    return `<div class="parent-box"><strong>${d}</strong>
+      <div class="summary-row"><span>Choice check-ins</span><span>${checked}/8</span></div>
+      <div class="summary-row"><span>New food</span><span>${newFood}</span></div>
+      <div class="summary-row"><span>Energy</span><span>${escapeHtml(energy)}</span></div>
+      <div class="summary-row"><span>Points</span><span>${points}</span></div>
+    </div>`;
+  }).join("");
+  const goal=document.getElementById("goal").value;
+  document.getElementById("parentView").innerHTML=
+    `<div class="parent-box"><span class="badge">Weekly goal</span> ${escapeHtml(goalLabel(goal))}
+      <div class="summary-row"><strong>Total points</strong><strong>${total}</strong></div>
+      <div class="summary-row"><span>Days with completed check-in</span><span>${days.filter(dayComplete).length}/7</span></div>
+      <div class="summary-row"><span>New-food attempts</span><span>${days.filter(d=>data[d]?.reflect?.newfood==="Yes").length}</span></div>
+    </div>${rows}`;
+}
+function goalLabel(v){
+  return ({variety:"Try more variety",produce:"Add a fruit or vegetable",protein:"Add a protein food",new:"Try one new food"})[v]||"Build healthy food habits";
+}
+function updateWins(){
+  const wins=[];
+  days.forEach(d=>{ensure(d); const r=data[d].reflect;
+    if(r.win) wins.push(`${d}: ${r.win}`);
+    if(r.newfood==="Yes") wins.push(`${d}: Tried something new!`);
+    if(dayComplete(d)) wins.push(`${d}: Balanced choices checked in!`);
+  });
+  document.getElementById("wins").innerHTML=wins.length?wins.map(w=>`<div class="summary-row"><span>⭐ ${escapeHtml(w)}</span></div>`).join(""):"<p class='small'>Your wins will appear here as you use the tracker.</p>";
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));}
+function resetWeek(){
+  if(confirm("Reset all weekly entries?")){data={};save();render();}
+}
+render();
+</script>
+</body>
+</html>
